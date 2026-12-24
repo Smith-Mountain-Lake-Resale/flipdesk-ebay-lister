@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% from "_m.html" import csrf_input with context %}
+{% block title %}eBay drafts{% endblock %}
+{% macro thumb(file) %}{% if file %}<img class="thumb" src="/uploads/{{ file }}" alt="" loading="lazy">{% else %}<span class="thumb"></span>{% endif %}{% endmacro %}
+{% block content %}
+<div class="topbar"><div><h1>eBay drafts</h1>
+<div class="sub">{% if auto == 'off' %}New items don't get a draft by themselves. <a href="/settings/plugins#p-ebay_lister">Turn that on in Settings → Plugins</a>.{% else %}New items get a draft automatically ({{ auto }}).{% endif %} Nothing is published until you press Publish.</div></div></div>
+
+<form method="post" action="{{ api.url('drafts/csv') }}">{{ csrf_input() }}
+<div class="card" style="padding:0">
+  <div class="row" style="padding:14px 16px 8px"><h2 style="margin:0">To finish <span class="muted small">· {{ open|length }}</span></h2><span class="spacer"></span>
+    {% if open %}<button class="btn sm">Download selected for Seller Hub</button>{% endif %}</div>
+  <div style="overflow-x:auto"><table>
+    {% if open %}<tr><th></th><th></th><th>Item</th><th class="r">Price</th></tr>{% endif %}
+    {% for x in open %}
+    <tr><td><input type="checkbox" name="id" value="{{ x.it.id }}" aria-label="Select {{ x.it.title }}"></td><td>{{ thumb(x.photo) }}</td>
+      <td style="width:100%"><a href="{{ api.url('items/' ~ x.it.id) }}">{{ x.d.title or x.it.title }}</a><div class="small muted">{{ x.d.category_name.split(' › ')[-1] if x.d.category_name else ('#' ~ x.d.category_id if x.d.category_id else 'No category yet') }}</div>
+        <span class="pill {{ x.state[0] }}">{{ x.state[1] }}</span>{% if x.d.todo %} <span class="small muted">{{ x.d.todo }} thing{{ 's' if x.d.todo != 1 }} missing</span>{% endif %}</td>
+      <td class="r">{{ x.d.price|money }}</td></tr>
+    {% else %}<tr><td class="muted" style="padding:16px">No open drafts. Start one from an item below.</td></tr>{% endfor %}
+  </table></div>
+</div></form>
+
+{% if todo %}
+<div class="card" style="padding:0">
+  <div style="padding:14px 16px 4px"><h2>Unlisted items without a draft</h2></div>
+  <table>{% for it in todo %}
+    <tr><td style="width:56px">{{ thumb(it.photo) }}</td><td><a href="/inventory/{{ it.id }}">{{ it.title }}</a></td>
+      <td class="r"><a class="btn sm" href="{{ api.url('items/' ~ it.id) }}">Create draft</a></td></tr>{% endfor %}
+  </table>
+</div>{% endif %}
+
+{% if done %}
+<div class="card" style="padding:0">
+  <div style="padding:14px 16px 4px"><h2>Done</h2></div>
+  <table>{% for x in done %}
+    <tr><td style="width:56px">{{ thumb(x.photo) }}</td><td><a href="/inventory/{{ x.it.id }}">{{ x.d.title or x.it.title }}</a></td>
+      <td><span class="pill {{ x.state[0] }}">{{ x.state[1] }}</span></td></tr>{% endfor %}
+  </table>
+</div>{% endif %}
+{% endblock %}
