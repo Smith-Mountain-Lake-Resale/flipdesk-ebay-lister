@@ -1,0 +1,8 @@
+[plugin]
+id = "ebay_lister"
+name = "eBay listing drafts"
+version = "1.0.0"
+description = "Turn inventory items into eBay listings: add up to 24 photos per item, prepare a draft (by hand or automatically for new items), send it to your Seller Hub drafts, or fill in every detail and publish it from FlipDesk."
+author = "Smith Mountain Lake Resale"
+min_flipdesk = "1.9.0"
+requires = ["httpx"]
