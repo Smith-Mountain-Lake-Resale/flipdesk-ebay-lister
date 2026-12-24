@@ -1,0 +1,118 @@
+{% extends "base.html" %}{% from "_m.html" import csrf_input with context %}
+{% block title %}eBay draft: {{ it.title }}{% endblock %}
+{% macro num(name, label, help='', step='0.01') %}<div class="field"><label for="f_{{ name }}">{{ label }}</label><input id="f_{{ name }}" type="number" name="{{ name }}" min="0" step="{{ step }}" value="{% if d[name] %}{{ d[name]|int if d[name] == d[name]|int else d[name]|round(2) }}{% endif %}">{% if help %}<div class="help">{{ help }}</div>{% endif %}</div>{% endmacro %}
+{% macro pick(name, label, options) %}<div class="field"><label for="f_{{ name }}">{{ label }}</label><select id="f_{{ name }}" name="{{ name }}"><option value="">— choose —</option>{% for o in options %}<option value="{{ o.id }}" {{ 'selected' if o.id == d[name] }}>{{ o.name }}</option>{% endfor %}</select></div>{% endmacro %}
+{% macro specific(a, i) %}{% set v = d.aspects.get(a.name) or [] %}
+<div class="field"><label for="asp{{ i }}">{{ a.name }}{% if a.required %} <span class="el-req">required</span>{% endif %}</label>
+  <input type="hidden" name="asp_n_{{ i }}" value="{{ a.name }}">{% if a.multi %}<input type="hidden" name="asp_m_{{ i }}" value="1">{% endif %}
+  {% if a.select and not a.multi and not a.truncated %}<select id="asp{{ i }}" name="asp_v_{{ i }}"><option value=""></option>
+    {% if v and v[0] not in a['values'] %}<option selected>{{ v[0] }}</option>{% endif %}
+    {% for o in a['values'] %}<option {{ 'selected' if v and v[0] == o }}>{{ o }}</option>{% endfor %}</select>
+  {% else %}<input id="asp{{ i }}" type="text" name="asp_v_{{ i }}" value="{{ v|join('; ') }}" list="aspl{{ i }}" autocomplete="off">
+    {% if a['values'] %}<datalist id="aspl{{ i }}">{% for o in a['values'] %}<option value="{{ o }}">{% endfor %}</datalist>{% endif %}
+    {% if a.multi %}<div class="help">Separate several with ;</div>{% endif %}{% endif %}
+</div>{% endmacro %}
+
+{% block content %}
+{% set hub = d.hub or {} %}{% set in_hub = hub.status in ('processing', 'sent', 'unknown') %}
+<div class="topbar"><div><h1>eBay draft</h1>
+  <div class="sub"><a href="/inventory/{{ it.id }}">{{ it.title }}</a>{% if saved %} · <span class="pill {{ state[0] }}">{{ state[1] }}</span>{% endif %}</div></div>
+  <a class="btn" href="{{ api.url('drafts') }}">All drafts</a></div>
+{% for n in notes %}<div class="note warn">{{ n }}</div>{% endfor %}
+
+{% if d.published %}
+<div class="card"><h2>Published</h2>
+  <p>This draft became eBay listing <a class="mono" href="https://www.ebay.com/itm/{{ d.published.item_id }}" target="_blank" rel="noopener">{{ d.published.item_id }}</a>. From now on FlipDesk's sync and automations look after the listing.</p>
+  {% if not live and it.status == 'unlisted' %}<form method="post" action="{{ api.url('items/' ~ it.id) }}">{{ csrf_input() }}<button class="btn primary" name="do" value="restart">Use this draft to list it again</button></form>{% endif %}
+</div>
+<div class="card"><h2>Photos</h2>{{ gallery|safe }}</div>
+{% else %}
+{% if live %}<div class="note warn">This item is already live on eBay as #{{ live.ebay_item_id }}, so the draft can't be published.</div>{% endif %}
+{% if hub.status == 'sent' %}<div class="note">A copy is in <a href="https://www.ebay.com/sh/lst/drafts" target="_blank" rel="noopener">Seller Hub → Drafts</a>. eBay doesn't let apps change it afterwards, so finish the listing in one place: there, or here. If you publish here, delete the copy there.</div>
+{% elif hub.status == 'processing' %}<div class="note">eBay is processing the draft. Reload this page in a few minutes.</div>
+{% elif hub.status == 'unknown' %}<div class="note warn">eBay hasn't confirmed this draft yet. Look in <a href="https://www.ebay.com/sh/lst/drafts" target="_blank" rel="noopener">Seller Hub → Drafts</a> before you send it again.{% if hub.message %} ({{ hub.message }}){% endif %}</div>
+{% elif hub.status == 'error' %}<div class="note bad">eBay didn't create the Seller Hub draft: {{ hub.message }}</div>{% endif %}
+
+<div class="card"><h2>Photos</h2><div class="sub" style="margin-bottom:10px">The first one is the main photo. Changes are saved right away.</div>{{ gallery|safe }}</div>
+
+<form method="post" action="{{ api.url('items/' ~ it.id) }}" id="el-form" data-categories="{{ api.url('api/categories') }}" novalidate>{{ csrf_input() }}
+<button name="do" value="save" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px">Save</button>{# what Enter in a text box presses #}
+<div class="card"><h2>Title and description</h2>
+  <div class="field"><label for="f_title">Title <span id="el-count"></span></label><input id="f_title" type="text" name="title" value="{{ d.title }}"></div>
+  <div class="field"><label for="f_desc">Description</label><textarea id="f_desc" name="description" rows="9">{{ d.description }}</textarea>
+    <div class="help">Plain text works: lines starting with “- ” become a bullet list. Simple HTML is kept.</div></div>
+  {% if gpt %}<button class="btn sm" name="do" value="chatgpt" data-ask="Replace the title and description with ChatGPT's draft?">Use ChatGPT's draft</button>{% endif %}
+</div>
+
+<div class="card"><h2>Category</h2>
+  {% if d.category_id %}<p>{{ d.category_name or 'Category' }} <span class="mono muted">#{{ d.category_id }}</span></p>{% endif %}
+  <input type="hidden" name="category_name" value="{{ d.category_name }}"><input type="hidden" name="category_for" value="{{ d.category_id }}">
+  <div class="row" style="flex-wrap:nowrap"><input type="search" id="el-q" placeholder="Search, or leave empty to use the title" aria-label="Search eBay categories"><button type="button" class="btn" id="el-find">Find category</button></div>
+  <div id="el-cats" class="el-cats muted small" aria-live="polite"></div>
+  <details style="margin-top:10px"><summary class="small">Enter a category number</summary><input type="text" inputmode="numeric" name="category_id" value="{{ d.category_id }}" aria-label="eBay category number" style="max-width:200px;margin-top:6px"></details>
+</div>
+
+{% if d.category_id %}
+<div class="card"><h2>Condition</h2>
+  {% if conds.conditions %}<div class="fields">{{ pick('condition_id', 'Condition', conds.conditions) }}
+    {% for c in conds.conditions %}{% for x in c.descriptors %}{% set got = (d.condition_descriptors.get(x.id) or {}) if c.id == d.condition_id else {} %}
+    <div class="field" data-cond="{{ c.id }}"><label>{{ x.name }}{% if x.required %} <span class="el-req">required</span>{% endif %}
+      {% if x['values'] %}<select name="desc_{{ c.id }}_{{ x.id }}" {{ 'multiple' if x.multi }}>{% if not x.multi %}<option value=""></option>{% endif %}{% for v in x['values'] %}<option value="{{ v.id }}" {{ 'selected' if v.id in (got['values'] or []) }}>{{ v.name }}</option>{% endfor %}</select>
+      {% else %}<input type="text" name="desc_{{ c.id }}_{{ x.id }}_text" maxlength="30" value="{{ got.text or '' }}">{% endif %}</label></div>
+    {% endfor %}{% endfor %}</div>
+  {% else %}<p class="muted small">This category doesn't use a condition.</p>{% endif %}
+  <div class="field"><label for="f_note">Condition notes</label><textarea id="f_note" name="condition_note" maxlength="1000" style="min-height:60px" placeholder="Flaws and wear buyers should know about">{{ d.condition_note }}</textarea></div>
+  {% if it.condition %}<div class="help small muted">In FlipDesk: {{ it.condition }}</div>{% endif %}
+</div>
+
+<div class="card"><h2>Item specifics</h2>
+  <div class="fields">{% for a in aspects %}{{ specific(a, loop.index0) }}{% endfor %}
+    <div class="field"><label for="f_upc">UPC, EAN or ISBN</label><input id="f_upc" type="text" name="upc" value="{{ d.upc }}"><div class="help">If eBay insists and there is none: Does not apply</div></div></div>
+  {% if more %}<details><summary>{{ more|length }} more specifics</summary><div class="fields" style="margin-top:12px">{% for a in more %}{{ specific(a, aspects|length + loop.index0) }}{% endfor %}</div></details>{% endif %}
+  <details {{ 'open' if other }} style="margin-top:10px"><summary>Your own specifics</summary><textarea name="other" style="margin-top:8px" placeholder="Name: value (one per line)" aria-label="Your own specifics">{{ other }}</textarea></details>
+</div>
+{% else %}<input type="hidden" name="condition_note" value="{{ d.condition_note }}"><input type="hidden" name="upc" value="{{ d.upc }}"><input type="hidden" name="other" value="{{ other }}">
+<div class="note">Condition and item specifics appear once a category is chosen.</div>{% endif %}
+
+<div class="card"><h2>Price</h2>
+  <div class="fields">{{ num('price', 'Price (' ~ currency ~ ')') }}{{ num('quantity', 'Quantity', step='1') }}</div>
+  {% if it.unit_cost %}<div class="help small muted" style="margin-bottom:10px">You paid {{ it.unit_cost|money }} each.</div>{% endif %}
+  <label class="check"><input type="checkbox" name="best_offer" {{ 'checked' if d.best_offer }}> Accept offers</label>
+  <div class="fields" data-offer style="margin-top:10px">{{ num('offer_accept', 'Accept automatically from') }}{{ num('offer_decline', 'Decline automatically below') }}</div>
+</div>
+
+<div class="card"><h2>Shipping and policies</h2>
+  {% if has_policies %}<div class="fields">{{ pick('policy_shipping', 'Shipping policy', pols.shipping) }}{{ pick('policy_returns', 'Return policy', pols.returns) }}{{ pick('policy_payment', 'Payment policy', pols.payment) }}</div>
+  {% else %}<div class="note warn">Publishing from FlipDesk needs a shipping, a return and a payment policy on eBay. <a href="https://www.bizpolicy.ebay.com/businesspolicy/manage" target="_blank" rel="noopener">Set up business policies</a>, then reload them here.</div>
+  {% for k in ('policy_shipping', 'policy_returns', 'policy_payment') %}<input type="hidden" name="{{ k }}" value="{{ d[k] }}">{% endfor %}{% endif %}
+  <h3>Package</h3>
+  <div class="fields">{{ num('weight_major', 'Pounds' if us else 'Kilograms', step='1') }}{{ num('weight_minor', 'Ounces' if us else 'Grams', step='any') }}{% set u = 'in' if us else 'cm' %}{{ num('length', 'Length (' ~ u ~ ')', step='any') }}{{ num('width', 'Width (' ~ u ~ ')', step='any') }}{{ num('height', 'Height (' ~ u ~ ')', step='any') }}</div>
+  <div class="help small muted" style="margin-bottom:12px">Weight and size are needed when your shipping policy uses calculated rates.</div>
+  {% if stores %}<h3>Store categories</h3><div class="fields">{{ pick('store_cat', 'First', stores) }}{{ pick('store_cat2', 'Second', stores) }}</div>{% endif %}
+  <div class="row"><label class="check"><input type="checkbox" name="remember"> Use these policies, store categories and offer setting for new drafts</label><span class="spacer"></span><button class="btn sm" name="do" value="policies">Reload policies</button></div>
+</div>
+
+<div class="card el-actions">
+  {% if problems %}<details><summary>{{ problems|length }} thing{{ 's' if problems|length != 1 }} left before you can publish</summary><ul class="el-todo">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></details>
+  {% else %}<div class="pos"><b>Everything is filled in.</b></div>{% endif %}
+  <div class="row" style="margin-top:10px">
+    <button class="btn" name="do" value="save">Save draft</button>
+    {% if not live %}
+    <button class="btn" name="do" value="check" data-busy="Checking…">Check with eBay</button>
+    <button class="btn primary" name="do" value="publish" data-busy="Publishing…" data-ask="Publish this listing on eBay now? It goes live right away and eBay may charge listing fees.">Publish on eBay</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if hub_ok and not live %}<div class="card"><h2>Finish it on eBay instead</h2>
+  <div class="sub" style="margin-bottom:10px">Sends the photos, title, description, category, price, quantity and SKU to your Seller Hub drafts. eBay's draft format has no room for item specifics, policies, package or offers, so those stay here.</div>
+  <div class="row">
+    {% if in_hub %}<input type="hidden" name="again" value="1"><button class="btn" name="do" value="hub" data-busy="Sending…" data-ask="This was already sent. Sending again makes a second draft in Seller Hub. Go ahead?">Send again</button>
+    {% else %}<button class="btn" name="do" value="hub" data-busy="Sending…">Send to Seller Hub drafts</button>{% endif %}
+    <button class="btn" name="do" value="csv">Download file</button></div>
+  <div class="help small muted" style="margin-top:8px">The file is a fallback: upload it in Seller Hub → Reports → Uploads.</div>
+</div>{% endif %}
+{% if saved %}<button class="btn sm danger" name="do" value="delete" data-ask="Delete this draft? The item and its photos stay.">Delete draft</button>{% endif %}
+</form>
+{% endif %}
+{% endblock %}
