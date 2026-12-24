@@ -1,0 +1,23 @@
+.elg-tiles{display:flex;flex-wrap:wrap;gap:8px}
+.elg-tile{position:relative;width:104px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel2)}
+.elg-tile img{display:block;width:100%;height:104px;object-fit:cover}
+.elg-tile.drag{opacity:.4}
+.elg-tile .main{position:absolute;left:5px;top:5px;padding:1px 7px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:700}
+.elg-bar{display:flex}
+.elg-bar button{flex:1;min-height:34px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.elg-bar button:hover:not(:disabled){background:var(--panel)}
+.elg-bar button:disabled{opacity:.25;cursor:default}
+.elg-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:104px;min-height:138px;margin:0;
+  border:1px dashed var(--muted);border-radius:10px;color:var(--accent);font-size:13px;cursor:pointer;text-align:center}
+.elg-add:hover,.elg.over .elg-add{background:var(--accent-soft)}
+.elg-add input{position:absolute;width:1px;height:1px;opacity:0}
+.elg-add:focus-within{outline:2px solid var(--accent)}
+.elg-msg{margin-top:8px;font-size:13px;color:var(--muted)}
+.elg-msg.err{color:var(--bad)}
+.el-cats{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.el-cats button{white-space:normal;text-align:left;justify-content:flex-start;font-weight:500}
+.el-todo{margin:6px 0 0;padding-left:20px}.el-todo li{margin:2px 0}
+.el-req{color:var(--bad)}
+.el-actions{position:sticky;bottom:0;z-index:5;box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+@media(max-width:760px){.el-actions{position:static;box-shadow:none}.el-actions .btn{flex:1 1 100%;justify-content:center;min-height:44px}
+  .elg-tile,.elg-add{width:calc(33.33% - 6px)}}
