@@ -12,7 +12,7 @@ A plugin for [FlipDesk](https://github.com/Smith-Mountain-Lake-Resale/flipdesk) 
 
 You need FlipDesk 1.9.0 or newer with eBay connected.
 
-1. In FlipDesk, open **Settings → Plugins → Add a plugin**, choose `ebay_lister-<version>.zip`, and press **Install**.
+1. In FlipDesk, open **Settings → Plugins → Add a plugin**, choose `ebay_lister-<version>-plugin.zip`, and press **Install**.
 2. Press **Turn on**.
 3. In the plugin's settings, enter your item location ZIP / postal code.
 4. To publish from FlipDesk, set up shipping, return and payment [business policies](https://www.bizpolicy.ebay.com/businesspolicy/manage) on eBay.
@@ -52,7 +52,7 @@ Run the tests with a FlipDesk checkout and its requirements installed:
 
     FLIPDESK_SRC=/path/to/flipdesk python tests/test_ebay_lister.py
 
-Build the installable zip, which is also the full source:
+Build the installable plugin zip and the source zip into `dist/`:
 
     python build.py
 
